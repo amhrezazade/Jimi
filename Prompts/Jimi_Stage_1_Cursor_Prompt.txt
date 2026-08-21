@@ -1,0 +1,37 @@
+Jimi — Stage 1: Create the basic WinForms UI
+
+You are working on a .NET 8 Windows Forms application named Jimi.
+
+Goal: Create only the basic user interface for Jimi. Do NOT connect to
+Ollama yet. Do NOT add agent logic, command execution, file
+manipulation, or external packages.
+
+Requirements: 1. Keep the existing project structure and use the
+standard WinForms designer/code approach already present in the project.
+2. The main window should be titled “Jimi”. 3. Create a simple
+assistant-style layout: - A large multiline, read-only area for the
+conversation/history. - A multiline text input area where the user can
+type a prompt. - A “Send” button. 4. The conversation area should
+clearly distinguish user messages from Jimi messages. Keep the
+implementation simple; plain text formatting is acceptable for this
+stage. 5. The input area should support Enter/new lines. Do not send
+anything yet. 6. The Send button can be disabled or have a temporary
+placeholder behavior because Ollama is not connected in this stage. 7.
+Make the layout resize reasonably when the window is resized. 8. Use
+clear control names, for example: - conversationTextBox -
+promptTextBox - sendButton 9. Keep the code beginner-friendly and avoid
+unnecessary abstractions. 10. Do not install NuGet packages. 11. Do not
+change the target framework or project type. 12. Do not implement Ollama
+communication yet.
+
+Important: Before making changes, inspect the existing project so you
+understand whether the project uses Form1.cs, MainForm.cs, or another
+form name. Adapt to the existing structure rather than creating
+duplicate forms.
+
+Expected result: When I run Jimi, I should see a clean basic chat
+interface with a conversation area, prompt input, and Send button. It
+does not need to communicate with an AI yet.
+
+At the end, briefly explain: - Which files you changed - What each
+change does - How I can run the application and verify Stage 1

@@ -1,0 +1,272 @@
+Jimi — Stage 3: Refactor into Core + Infrastructure + WinUI + CLI
+
+You are working on the existing .NET 8 solution named Jimi.
+
+Stage 1 created the basic WinForms chat UI.
+Stage 2 connected JimiWinUI to local Ollama:
+- http://localhost:11434/api/chat
+- model: gemma2:9b
+- stream: false
+- Ollama communication currently lives in JimiWinUI/OllamaClient.cs
+- No conversation memory exists yet.
+
+CURRENT GOAL
+
+Refactor the solution BEFORE adding conversation memory or agent functionality.
+
+Create these projects:
+
+Src/
+├── Jimi.Core
+├── Jimi.Infrastructure
+├── JimiWinUI
+└── Jimi.Cli
+
+Architecture:
+
+Jimi.Core
+    ↑
+Jimi.Infrastructure
+    ↑
+JimiWinUI
+Jimi.Cli
+
+Rules:
+- Jimi.Core must NOT reference WinForms, CLI, or Infrastructure.
+- Jimi.Infrastructure references Jimi.Core.
+- JimiWinUI references Jimi.Core and Jimi.Infrastructure.
+- Jimi.Cli references Jimi.Core and Jimi.Infrastructure.
+- No circular references.
+- Do not add a DI NuGet package.
+
+1. JIMI.CORE
+
+Create Src/Jimi.Core/Jimi.Core.csproj targeting net8.0 as a class library.
+
+Core contains Jimi's application/domain abstractions, not external-system implementations.
+
+Create a simple chat abstraction, for example:
+- ChatMessage
+- IChatClient
+
+The API should support future conversation history, but DO NOT implement history yet.
+
+Core must define WHAT Jimi needs from an LLM, not HOW Ollama works.
+
+Do not put Ollama-specific JSON request/response classes in Core.
+
+2. JIMI.INFRASTRUCTURE
+
+Create Src/Jimi.Infrastructure/Jimi.Infrastructure.csproj targeting net8.0.
+
+Reference Jimi.Core.
+
+Move/refactor the current Ollama HTTP implementation into Infrastructure, for example:
+
+Jimi.Infrastructure/
+    Ollama/
+        OllamaChatClient.cs
+
+Requirements:
+- Built-in HttpClient only.
+- No NuGet packages.
+- POST http://localhost:11434/api/chat
+- model gemma2:9b
+- stream false
+- Preserve the current 5-minute timeout unless there is a strong reason not to.
+- Handle network/HTTP errors appropriately.
+- Ollama-specific JSON request/response types belong here.
+- No WinForms code.
+- No Console.WriteLine.
+
+Remove the old JimiWinUI/OllamaClient.cs implementation if it is no longer needed.
+
+3. REFACTOR JIMIWINUI
+
+JimiWinUI remains the existing WinForms application.
+
+Reference:
+- Jimi.Core
+- Jimi.Infrastructure
+
+Do NOT redesign the existing Stage 1 UI.
+
+Preserve:
+- MainForm
+- conversationTextBox
+- promptTextBox
+- sendButton
+- existing layout
+- welcome text
+
+MainForm must no longer contain Ollama HTTP implementation details.
+
+It should use the Core IChatClient abstraction, with Infrastructure providing the concrete Ollama implementation.
+
+Do not introduce a complicated DI framework. Simple composition in the UI is acceptable.
+
+The existing Send behavior must continue working against Ollama.
+
+4. CREATE JIMI.CLI
+
+Create Src/Jimi.Cli/Jimi.Cli.csproj targeting net8.0 as a console application.
+
+Reference:
+- Jimi.Core
+- Jimi.Infrastructure
+
+Create a simple terminal interface:
+
+Jimi CLI
+Type a message and press Enter.
+Type /exit to quit.
+
+You: Hello
+Jimi: <response>
+
+Requirements:
+- Use the SAME Core abstraction as WinForms.
+- Use the SAME Infrastructure Ollama implementation as WinForms.
+- Do NOT duplicate Ollama HTTP code.
+- /exit terminates.
+- Empty input can be ignored.
+- Handle Ollama errors gracefully.
+- No conversation memory yet.
+
+5. UPDATE JIMI.SLN
+
+Add:
+- Jimi.Core
+- Jimi.Infrastructure
+- JimiWinUI
+- Jimi.Cli
+
+Expected references:
+
+Jimi.Core
+    no project references
+
+Jimi.Infrastructure
+    -> Jimi.Core
+
+JimiWinUI
+    -> Jimi.Core
+    -> Jimi.Infrastructure
+
+Jimi.Cli
+    -> Jimi.Core
+    -> Jimi.Infrastructure
+
+6. TARGET STRUCTURE
+
+Aim for:
+
+Jimi.sln
+
+Prompts/
+    Jimi_Stage_1_Cursor_Prompt.txt
+    Jimi_Stage_2_Cursor_Prompt.txt
+    Jimi_Stage_3_Cursor_Prompt.txt
+
+Src/
+    Jimi.Core/
+        Jimi.Core.csproj
+        Chat/
+            ChatMessage.cs
+            IChatClient.cs
+
+    Jimi.Infrastructure/
+        Jimi.Infrastructure.csproj
+        Ollama/
+            OllamaChatClient.cs
+
+    JimiWinUI/
+        JimiWinUI.csproj
+        MainForm.cs
+        MainForm.Designer.cs
+
+    Jimi.Cli/
+        Jimi.Cli.csproj
+        Program.cs
+
+Adapt names/file organization to the existing project when appropriate. Do not create unnecessary files.
+
+7. NO NEW FUNCTIONALITY
+
+This is only an architecture/refactoring stage plus the CLI.
+
+DO NOT implement:
+- conversation memory
+- agent loop
+- tool calling/function calling
+- CMD/PowerShell execution
+- file operations
+- code execution
+- autonomous behavior
+- planning
+- RAG
+- embeddings
+- database
+- streaming
+- plugins
+- MCP
+- remote Ollama
+- authentication
+
+8. PRESERVE CURRENT BEHAVIOR
+
+WinForms must still send prompts to gemma2:9b through localhost Ollama.
+
+The new CLI must do the same through the shared Core + Infrastructure design.
+
+9. BUILD AND TEST
+
+After changes:
+- Build the entire solution.
+- Run WinForms and send: "Hello, introduce yourself briefly."
+- Run:
+  dotnet run --project Src/Jimi.Cli/Jimi.Cli.csproj
+- Send the same prompt and verify a response.
+- Stop Ollama and verify both apps handle connection failure without crashing.
+- Verify there is only one Ollama HTTP implementation.
+
+10. CODE QUALITY
+
+Keep it beginner-friendly:
+- simple interfaces
+- simple classes
+- clear references
+- async/await
+- built-in .NET APIs
+
+Avoid:
+- unnecessary patterns
+- complicated dependency injection
+- service locator
+- generic abstractions
+- excessive factories
+- unnecessary interfaces
+- external packages
+
+Architectural rule:
+CORE DEFINES WHAT JIMI NEEDS.
+INFRASTRUCTURE IMPLEMENTS HOW EXTERNAL SYSTEMS PROVIDE IT.
+WINFORMS/CLI DECIDE HOW USERS INTERACT WITH JIMI.
+
+11. FINAL REPORT
+
+At the end report:
+- projects created
+- projects changed
+- project references
+- where Ollama implementation lives
+- where Core chat abstraction lives
+- how WinForms uses Core + Infrastructure
+- how CLI uses Core + Infrastructure
+- build/test commands
+- architectural assumptions
+
+IMPORTANT:
+Do not continue to Stage 4.
+Do not add conversation memory.
+Stop when Stage 3 is complete and both WinForms and CLI work.

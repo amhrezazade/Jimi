@@ -1,0 +1,148 @@
+Jimi — Stage 2: Connect the WinForms app to local Ollama
+
+You are working on the existing .NET 8 Windows Forms application named
+Jimi.
+
+Stage 1 is already complete. Do NOT redesign or replace the existing UI.
+
+Current project details: - Solution: Jimi.sln - WinForms project:
+Src/JimiWinUI/JimiWinUI.csproj - Existing main form: MainForm - Existing
+controls include: - conversationTextBox - promptTextBox - sendButton -
+Ollama is installed locally on Windows. - Ollama is available at:
+http://localhost:11434 - Installed models: - phi3:mini - gemma2:9b - Use
+gemma2:9b for this stage.
+
+Goal: Make Jimi send the user’s prompt to the local Ollama server and
+display the model’s response in the existing conversation area.
+
+IMPORTANT: This is ONLY a simple Ollama chat connection. Do NOT
+implement an AI agent, tools, command execution, file operations, code
+execution, function calling, planning, memory, RAG, or autonomous
+behavior.
+
+Requirements:
+
+1.  Inspect the existing project before changing anything.
+
+    -   Preserve the existing MainForm.
+    -   Preserve the Stage 1 layout and controls.
+    -   Do not create a second form.
+    -   Do not unnecessarily restructure the project.
+
+2.  Create a small Ollama client class. Suggested location:
+
+    -   Src/JimiWinUI/OllamaClient.cs
+
+3.  Use the built-in .NET HttpClient.
+
+    -   Do NOT install NuGet packages.
+    -   Do NOT add an external Ollama SDK.
+
+4.  Communicate with Ollama using its local HTTP API: POST
+    http://localhost:11434/api/chat
+
+5.  Use the model: gemma2:9b
+
+6.  Send the user’s prompt as a chat message with role “user”.
+
+7.  Request a non-streaming response for simplicity. Use: “stream”:
+    false
+
+8.  Deserialize the JSON response into simple C# classes/records. Keep
+    the implementation beginner-friendly.
+
+9.  The Ollama client should expose a simple asynchronous method, for
+    example: Task ChatAsync(string prompt, CancellationToken
+    cancellationToken = default)
+
+10. Update MainForm so clicking Send:
+
+    -   Reads promptTextBox.Text.
+    -   Ignores empty/whitespace-only prompts.
+    -   Adds: You: to conversationTextBox.
+    -   Clears promptTextBox.
+    -   Disables sendButton while waiting.
+    -   Calls Ollama asynchronously using await.
+    -   Adds: Jimi: to conversationTextBox.
+    -   Re-enables sendButton after completion.
+
+11. The UI must remain responsive while Ollama is generating a response.
+    Do NOT use blocking calls such as:
+
+    -   .Result
+    -   .Wait()
+    -   Thread.Sleep()
+    -   synchronous HTTP calls
+
+12. Handle errors gracefully. If Ollama is not running, or the HTTP
+    request fails, show a useful message in the conversation area, for
+    example: Jimi: Unable to connect to Ollama. Make sure Ollama is
+    running.
+
+    Do not crash the application.
+
+13. Handle cancellation/disposal correctly where reasonable for a simple
+    WinForms app.
+
+14. Avoid creating a new HttpClient for every message if possible. A
+    reusable HttpClient in OllamaClient is preferred.
+
+15. Keep the existing Stage 1 welcome message unless changing it is
+    necessary.
+
+16. Do not add streaming yet. The entire response can appear after
+    Ollama finishes.
+
+17. Do not add chat history sent to Ollama yet. For this stage, each
+    Send operation can be an independent single prompt. We will add
+    conversation memory in a later stage.
+
+18. Do not add system prompts yet.
+
+19. Do not add configuration files yet. For now it is acceptable to
+    keep:
+
+    -   Ollama URL = http://localhost:11434
+    -   model = gemma2:9b in a simple, clearly named location.
+
+20. Keep code clean and beginner-friendly. Prefer straightforward C#
+    over complex architecture.
+
+21. Do not modify the target framework. Keep .NET 8.
+
+22. Do not install packages.
+
+Expected behavior:
+
+When I run Jimi and type:
+
+Hello, who are you?
+
+and click Send, I should see something similar to:
+
+You: Hello, who are you?
+
+Jimi:
+
+If Ollama is stopped, Jimi should remain open and display a useful
+connection error instead of crashing.
+
+Testing:
+
+After implementation, verify the following:
+
+1.  Build the project successfully.
+2.  Start Ollama if it is not already running.
+3.  Confirm the model exists with: ollama list
+4.  Run Jimi.
+5.  Send a simple prompt such as: Hello, introduce yourself briefly.
+6.  Confirm that a real response from gemma2:9b appears.
+7.  Send another prompt and confirm the UI remains responsive.
+8.  Stop Ollama and send a prompt to verify that the error is handled
+    gracefully.
+
+At the end, report: - Which files were created or changed. - What Ollama
+API endpoint is being used. - How the request/response works in simple
+terms. - How to run and test Stage 2. - Any assumptions made.
+
+Do not proceed to agent functionality. Stop after Stage 2 is working.
