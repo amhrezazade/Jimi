@@ -49,7 +49,7 @@
             mainLayout.RowCount = 2;
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 50F));
-            mainLayout.Size = new Size(1118, 703);
+            mainLayout.Size = new Size(1088, 703);
             mainLayout.TabIndex = 0;
             // 
             // conversationTextBox
@@ -64,7 +64,7 @@
             conversationTextBox.Name = "conversationTextBox";
             conversationTextBox.ReadOnly = true;
             conversationTextBox.ScrollBars = ScrollBars.Vertical;
-            conversationTextBox.Size = new Size(1118, 645);
+            conversationTextBox.Size = new Size(1088, 645);
             conversationTextBox.TabIndex = 0;
             conversationTextBox.TabStop = false;
             // 
@@ -79,14 +79,14 @@
             promptTextBox.Name = "promptTextBox";
             promptTextBox.PlaceholderText = "Type a message. Press Enter for a new line.";
             promptTextBox.ScrollBars = ScrollBars.Vertical;
-            promptTextBox.Size = new Size(1010, 50);
+            promptTextBox.Size = new Size(980, 50);
             promptTextBox.TabIndex = 1;
             // 
             // sendButton
             // 
             sendButton.Dock = DockStyle.Fill;
             sendButton.Font = new Font("Segoe UI", 10F);
-            sendButton.Location = new Point(1018, 653);
+            sendButton.Location = new Point(988, 653);
             sendButton.Margin = new Padding(0);
             sendButton.Name = "sendButton";
             sendButton.Size = new Size(100, 50);
@@ -99,7 +99,7 @@
             // 
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(1142, 727);
+            ClientSize = new Size(1112, 727);
             Controls.Add(mainLayout);
             MinimumSize = new Size(640, 400);
             Name = "MainForm";
