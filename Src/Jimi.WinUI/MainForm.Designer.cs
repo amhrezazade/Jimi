@@ -1,4 +1,4 @@
-﻿namespace Jimi
+﻿namespace Jimi.WinUI
 {
     partial class MainForm
     {
@@ -106,6 +106,7 @@
             Padding = new Padding(12);
             StartPosition = FormStartPosition.CenterScreen;
             Text = "Jimi";
+            Load += MainForm_Load;
             mainLayout.ResumeLayout(false);
             mainLayout.PerformLayout();
             ResumeLayout(false);

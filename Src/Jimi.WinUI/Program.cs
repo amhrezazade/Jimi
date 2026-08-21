@@ -1,4 +1,4 @@
-namespace Jimi
+namespace Jimi.WinUI
 {
     internal static class Program
     {

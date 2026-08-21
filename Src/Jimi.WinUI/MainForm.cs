@@ -1,7 +1,7 @@
 using Jimi.Core.Chat;
 using Jimi.Infrastructure.Ollama;
 
-namespace Jimi
+namespace Jimi.WinUI
 {
     public partial class MainForm : Form
     {
@@ -87,6 +87,11 @@ namespace Jimi
             }
 
             base.OnFormClosed(e);
+        }
+
+        private void MainForm_Load(object sender, EventArgs e)
+        {
+
         }
     }
 }
