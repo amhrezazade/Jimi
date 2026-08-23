@@ -1,10 +1,9 @@
 using System.Net.Http.Json;
 using System.Text.Json.Serialization;
-using Jimi.Core.Chat;
 
 namespace Jimi.Infrastructure.Ollama
 {
-    public sealed class OllamaChatClient : IChatClient, IDisposable
+    public sealed class OllamaChatClient : IDisposable
     {
         private const string ChatUrl = "http://localhost:11434/api/chat";
         private const string ModelName = "gemma2:9b";
@@ -19,7 +18,9 @@ namespace Jimi.Infrastructure.Ollama
             };
         }
 
-        public async Task<ChatMessage> ChatAsync(IReadOnlyList<ChatMessage> messages, CancellationToken cancellationToken = default)
+        public async Task<string> ChatAsync(
+            IReadOnlyList<OllamaChatTurn> messages,
+            CancellationToken cancellationToken = default)
         {
             var request = new OllamaChatRequest
             {
@@ -45,7 +46,7 @@ namespace Jimi.Infrastructure.Ollama
                 throw new InvalidOperationException("Ollama returned an empty response.");
             }
 
-            return new ChatMessage("assistant", content);
+            return content;
         }
 
         public void Dispose()
@@ -79,5 +80,18 @@ namespace Jimi.Infrastructure.Ollama
             [JsonPropertyName("message")]
             public OllamaChatMessage? Message { get; set; }
         }
+    }
+
+    public sealed class OllamaChatTurn
+    {
+        public OllamaChatTurn(string role, string content)
+        {
+            Role = role;
+            Content = content;
+        }
+
+        public string Role { get; }
+
+        public string Content { get; }
     }
 }

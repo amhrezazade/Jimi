@@ -9,7 +9,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Jimi.Core\Jimi.Core.csproj" />
-    <ProjectReference Include="..\Jimi.Infrastructure\Jimi.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>

@@ -1,12 +1,12 @@
 ﻿using Jimi.Core.Chat;
-using Jimi.Infrastructure.Ollama;
 
 Console.WriteLine("Jimi CLI");
 Console.WriteLine("Type a message and press Enter.");
+Console.WriteLine("Type /clear to reset the conversation.");
 Console.WriteLine("Type /exit to quit.");
 Console.WriteLine();
 
-using OllamaChatClient chatClient = new();
+using JimiChatService chatService = new(new ChatClient());
 
 while (true)
 {
@@ -28,11 +28,18 @@ while (true)
         break;
     }
 
+    if (string.Equals(prompt, "/clear", StringComparison.OrdinalIgnoreCase))
+    {
+        chatService.ClearConversation();
+        Console.WriteLine("Conversation cleared.");
+        Console.WriteLine();
+        continue;
+    }
+
     try
     {
-        ChatMessage reply = await chatClient.ChatAsync(
-            [new ChatMessage("user", prompt)]);
-        Console.WriteLine("Jimi: " + reply.Content);
+        string reply = await chatService.SendMessageAsync(prompt);
+        Console.WriteLine("Jimi: " + reply);
         Console.WriteLine();
     }
     catch (Exception)

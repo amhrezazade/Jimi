@@ -1,0 +1,822 @@
+Jimi — Stage 5: Build the Agent and Tool Architecture
+
+You are working on the existing .NET 8 solution named Jimi.
+
+IMPORTANT ARCHITECTURE DECISION
+
+The project intentionally uses this architecture:
+
+    JimiWinUI → Jimi.Core → Jimi.Infrastructure
+    Jimi.Cli   → Jimi.Core → Jimi.Infrastructure
+
+WinUI and CLI should know only about Jimi.Core.
+
+Jimi.Core is the main Jimi project.
+
+Jimi.Core may reference Jimi.Infrastructure.
+
+However, Core should still define interfaces/abstractions where appropriate so concrete Infrastructure implementations can be replaced later.
+
+Do NOT change this architecture in this stage.
+
+CURRENT STATE
+
+Previous stages completed:
+
+Stage 1:
+- Basic WinForms chat UI.
+
+Stage 2:
+- Local Ollama communication.
+- Endpoint:
+  http://localhost:11434/api/chat
+- Model:
+  gemma2:9b
+- stream:
+  false
+
+Stage 3:
+- Solution separated into:
+  - Jimi.Core
+  - Jimi.Infrastructure
+  - JimiWinUI
+  - Jimi.Cli
+
+Stage 4:
+- Conversation memory is implemented in Jimi.Core.
+- Conversation is shared through JimiChatService.
+- WinForms and CLI no longer maintain LLM history themselves.
+- Conversation history is sent to Ollama.
+- /clear exists in CLI.
+
+IMPORTANT:
+Inspect the current code before making changes.
+Adapt to the actual class and namespace names.
+Do not blindly replace working code.
+Do not duplicate existing classes.
+
+==================================================
+GOAL OF STAGE 5
+==================================================
+
+Build the foundation of Jimi as an AI agent.
+
+Currently Jimi does:
+
+User
+ ↓
+JimiChatService
+ ↓
+Ollama
+ ↓
+Answer
+
+After Stage 5, Jimi should conceptually support:
+
+User
+ ↓
+JimiAgent
+ ↓
+LLM
+ ↓
+Either:
+    final answer
+
+OR:
+    tool request
+       ↓
+    Tool System
+       ↓
+    tool result
+       ↓
+    LLM
+       ↓
+    final answer
+
+This stage establishes the architecture for tools and the agent loop.
+
+DO NOT implement real Windows CMD execution yet.
+
+DO NOT implement filesystem manipulation yet.
+
+==================================================
+1. CORE AGENT
+==================================================
+
+Create a Core agent class.
+
+Suggested name:
+
+JimiAgent
+
+It should be responsible for coordinating:
+
+- conversation
+- LLM calls
+- tool requests
+- tool execution
+- returning the final response
+
+JimiAgent belongs in Jimi.Core.
+
+The UI and CLI should eventually call JimiAgent rather than directly controlling the LLM conversation.
+
+Keep JimiChatService if it is still useful, but move toward JimiAgent being the main entry point for Jimi's behavior.
+
+Do not create a giant class.
+
+Keep responsibilities clear.
+
+==================================================
+2. TOOL ABSTRACTION
+==================================================
+
+Create a simple tool abstraction in Jimi.Core.
+
+Suggested interface:
+
+ITool
+
+A tool should have at least:
+
+- Name
+- Description
+- Parameters/schema information
+- Execute method
+
+The exact API is up to you, but keep it simple and beginner-friendly.
+
+Conceptually:
+
+ITool
+{
+    string Name { get; }
+    string Description { get; }
+
+    Task<ToolResult> ExecuteAsync(
+        ToolCall toolCall,
+        CancellationToken cancellationToken = default);
+}
+
+Do not blindly copy this exact API if the existing architecture suggests a cleaner implementation.
+
+The important thing is that JimiAgent can discover and execute registered tools without knowing their concrete implementation.
+
+==================================================
+3. TOOL CALL
+==================================================
+
+Create a Core model representing an LLM tool request.
+
+Suggested:
+
+ToolCall
+
+It should contain enough information to identify:
+
+- which tool the LLM wants
+- the arguments supplied by the LLM
+
+Keep arguments simple.
+
+A dictionary/string-based representation is acceptable for this stage.
+
+For example:
+
+ToolCall
+    Name = "example"
+    Arguments = ...
+
+Do not over-engineer JSON schema handling yet.
+
+==================================================
+4. TOOL RESULT
+==================================================
+
+Create a Core model such as:
+
+ToolResult
+
+It should represent:
+
+- success/failure
+- result content
+- optional error information
+
+For example:
+
+ToolResult.Success(...)
+ToolResult.Failure(...)
+
+Keep it simple.
+
+The result must be possible to send back to the LLM.
+
+==================================================
+5. TOOL REGISTRY
+==================================================
+
+Create a simple tool registry.
+
+Suggested name:
+
+ToolRegistry
+
+Responsibilities:
+
+- register tools
+- find a tool by name
+- expose available tools
+
+For example:
+
+Register(ITool tool)
+
+Get(string name)
+
+GetAll()
+
+Do not use reflection or automatic discovery.
+
+Explicit registration is preferred for this stage.
+
+==================================================
+6. EXAMPLE TOOL
+==================================================
+
+Create ONE harmless test tool.
+
+Suggested:
+
+EchoTool
+
+Purpose:
+
+The LLM can request the tool with text and the tool returns the same text.
+
+Example concept:
+
+Tool:
+echo
+
+Input:
+{
+    "text": "hello"
+}
+
+Result:
+hello
+
+This tool is only for testing the agent/tool architecture.
+
+DO NOT implement:
+
+- CMD
+- PowerShell
+- shell
+- process execution
+- file deletion
+- file writing
+- filesystem manipulation
+- arbitrary code execution
+
+EchoTool must be completely harmless.
+
+==================================================
+7. LLM TOOL CALL CONTRACT
+==================================================
+
+This is an important part of Stage 5.
+
+The current Ollama chat implementation returns normal assistant text.
+
+We now need a way for the LLM to request a tool.
+
+Use Ollama's native tool/function calling support if the currently installed Ollama API/model supports it.
+
+First inspect the current Ollama API implementation.
+
+Do NOT assume an API structure without checking the existing code.
+
+The desired conceptual flow is:
+
+JimiAgent
+    ↓
+IChatClient
+    ↓
+OllamaChatClient
+    ↓
+Ollama
+
+The request should include the available tools.
+
+The LLM may respond with:
+
+normal assistant message
+
+OR:
+
+tool call
+
+The Infrastructure layer should translate Ollama-specific JSON into Core models.
+
+Do not expose Ollama-specific JSON DTOs to WinForms or CLI.
+
+==================================================
+8. ICHATCLIENT
+==================================================
+
+Update the Core IChatClient abstraction as necessary to support tools.
+
+The Core abstraction should allow JimiAgent to provide:
+
+- conversation messages
+- available tools
+
+and receive:
+
+- assistant text
+- optional tool calls
+
+The exact model names and API are up to you.
+
+A conceptual response might be:
+
+ChatResponse
+{
+    Message
+    ToolCalls
+}
+
+Do not implement the agent logic inside OllamaChatClient.
+
+OllamaChatClient only communicates with Ollama and translates requests/responses.
+
+JimiAgent decides what to do with the response.
+
+==================================================
+9. AGENT LOOP
+==================================================
+
+Implement the basic agent loop in Jimi.Core.
+
+Conceptually:
+
+1. User sends prompt.
+2. JimiAgent adds user message to conversation.
+3. JimiAgent asks IChatClient for a response.
+4. If there are no tool calls:
+   - add assistant response
+   - return final answer.
+
+5. If there is a tool call:
+   - find the requested tool in ToolRegistry.
+   - execute it.
+   - add the appropriate tool information/result to the conversation.
+   - call the LLM again.
+   - repeat.
+
+Conceptually:
+
+while true:
+
+    response = LLM(conversation, tools)
+
+    if response has no tool call:
+        add assistant response
+        return response
+
+    for each tool call:
+        find tool
+        execute tool
+        add tool result
+
+    continue
+
+This is the first version of Jimi's agent loop.
+
+==================================================
+10. LIMIT THE LOOP
+==================================================
+
+Do NOT allow an infinite agent loop.
+
+Add a configurable maximum number of tool iterations.
+
+For example:
+
+MaximumToolIterations = 10
+
+If the limit is reached:
+
+- stop the agent
+- return a clear error/final response
+- do not crash
+
+Make the value easy to change later.
+
+==================================================
+11. CONVERSATION MODEL
+==================================================
+
+The existing Conversation from Stage 4 must remain the source of conversation state.
+
+Do not create a second conversation history inside JimiAgent.
+
+However, the conversation model may need to be extended to support:
+
+- assistant messages containing tool calls
+- tool result messages
+
+Adapt the existing ChatMessage design.
+
+Do not break the existing user/assistant conversation behavior.
+
+The conversation should eventually be able to represent something conceptually like:
+
+user:
+What files are here?
+
+assistant:
+tool call: list_files
+
+tool:
+file1.cs
+file2.cs
+
+assistant:
+There are two files...
+
+The exact representation is up to you.
+
+==================================================
+12. TOOL MESSAGES
+==================================================
+
+If Ollama's tool-calling protocol requires specific message roles or structures, support them correctly.
+
+Keep Ollama-specific details inside Infrastructure.
+
+Core should represent the concepts:
+
+- user
+- assistant
+- tool call
+- tool result
+
+Do not leak Ollama-specific DTOs into Core.
+
+==================================================
+13. SYSTEM PROMPT
+==================================================
+
+Introduce a minimal system prompt ONLY if it is required to make tool calling reliable.
+
+If you add one, keep it extremely simple.
+
+For example, it can tell the model that tools are available and that it should use them when appropriate.
+
+Do NOT create Jimi's final coding-agent system prompt yet.
+
+Do NOT add long instructions.
+
+We will design Jimi's real system prompt later.
+
+==================================================
+14. TOOL REGISTRATION
+==================================================
+
+Register EchoTool during application startup/composition.
+
+Both WinForms and CLI should register the same initial tool set.
+
+Do not duplicate tool implementations.
+
+For example:
+
+var toolRegistry = new ToolRegistry();
+
+toolRegistry.Register(new EchoTool());
+
+var agent = new JimiAgent(...);
+
+The exact composition mechanism can follow the existing architecture.
+
+==================================================
+15. WINFORMS
+==================================================
+
+Change WinForms so it sends user prompts through JimiAgent.
+
+The UI should not know:
+
+- how tools work
+- how tool calls work
+- how the agent loop works
+- how Ollama works
+
+The UI should simply:
+
+1. Receive user input.
+2. Send it to JimiAgent.
+3. Display the final response.
+4. Handle errors.
+
+Do not redesign the existing UI.
+
+Preserve:
+
+- MainForm
+- conversationTextBox
+- promptTextBox
+- sendButton
+- existing layout
+
+Do not add a tool-debug UI yet.
+
+==================================================
+16. CLI
+==================================================
+
+Change the CLI to use JimiAgent.
+
+The CLI should still support:
+
+/exit
+
+and:
+
+/clear
+
+Normal messages go through JimiAgent.
+
+The CLI does not need a tool-debug interface yet.
+
+Do not duplicate agent logic in Program.cs.
+
+==================================================
+17. ECHO TOOL TEST
+==================================================
+
+The most important test for this stage is proving that the LLM can actually call a tool.
+
+You need to test something such as:
+
+User:
+
+Use the echo tool to echo the text "hello Jimi".
+
+Expected conceptual flow:
+
+User
+ ↓
+JimiAgent
+ ↓
+Ollama
+ ↓
+LLM requests echo tool
+ ↓
+JimiAgent finds EchoTool
+ ↓
+EchoTool executes
+ ↓
+"hello Jimi"
+ ↓
+JimiAgent sends result back to Ollama
+ ↓
+LLM produces final answer
+ ↓
+Jimi
+
+The exact natural-language final answer may differ.
+
+What matters is that the actual tool was executed.
+
+==================================================
+18. DEBUGGING TOOL CALLS
+==================================================
+
+During development, it is acceptable to add temporary logging/debug output to verify:
+
+- LLM requested a tool
+- tool name
+- tool arguments
+- tool execution result
+- next LLM call
+
+Do not permanently pollute the WinForms UI with debug information.
+
+Do not make debug logging part of the user-facing conversation unless necessary.
+
+Remove unnecessary temporary logging before finishing the stage.
+
+==================================================
+19. MODEL COMPATIBILITY
+==================================================
+
+IMPORTANT:
+
+The currently installed model is:
+
+gemma2:9b
+
+Before assuming that it supports the required tool-calling behavior, verify compatibility with the local Ollama installation/model.
+
+If gemma2:9b does NOT reliably support the required tool-calling flow:
+
+- do NOT fake tool calls
+- do NOT implement a fragile text parser pretending to be native tool calling
+- clearly report the limitation
+- identify what model would be needed for the next stage
+
+Do not download a new model automatically.
+
+Do not change the installed model automatically.
+
+==================================================
+20. ERROR HANDLING
+==================================================
+
+Handle:
+
+- unknown tool name
+- malformed tool arguments
+- tool execution failure
+- Ollama connection failure
+- invalid LLM response
+- maximum tool iterations reached
+
+The application must not crash.
+
+Unknown tools should produce a ToolResult failure that can be returned to the LLM when appropriate.
+
+==================================================
+21. SECURITY
+==================================================
+
+This stage contains NO dangerous tools.
+
+Do not add any mechanism that allows arbitrary OS commands.
+
+Do not add:
+
+- Process.Start based on LLM input
+- cmd.exe
+- powershell.exe
+- shell execution
+- arbitrary code execution
+
+We will design safe command execution separately in a later stage.
+
+==================================================
+22. DO NOT OVER-ENGINEER
+==================================================
+
+Keep the implementation simple.
+
+Do NOT introduce:
+
+- MediatR
+- AutoMapper
+- generic repository patterns
+- event buses
+- message brokers
+- complex DI frameworks
+- external agent frameworks
+- LangChain-style frameworks
+- MCP
+- databases
+- plugins
+- vector stores
+
+Use plain C# and the existing project structure.
+
+==================================================
+23. BUILD AND TEST
+==================================================
+
+Run:
+
+dotnet build Jimi.sln
+
+Then test WinForms.
+
+Then test CLI:
+
+dotnet run --project Src/Jimi.Cli/Jimi.Cli.csproj
+
+Test normal conversation:
+
+User:
+My name is John.
+
+User:
+What is my name?
+
+Verify conversation memory still works.
+
+Then test the EchoTool.
+
+Verify:
+
+1. The LLM can request the echo tool.
+2. JimiAgent recognizes the tool call.
+3. ToolRegistry finds EchoTool.
+4. EchoTool executes.
+5. The result is returned to the LLM.
+6. The LLM produces the final response.
+
+Test both CLI and WinForms if practical.
+
+==================================================
+24. EXPECTED ARCHITECTURE
+==================================================
+
+After Stage 5, the important conceptual structure should be:
+
+Jimi.Core
+│
+├── Chat
+│   ├── ChatMessage
+│   ├── Conversation
+│   ├── IChatClient
+│   └── JimiChatService
+│
+├── Agent
+│   ├── JimiAgent
+│   ├── ToolCall
+│   ├── ToolResult
+│   └── ToolRegistry
+│
+└── Tools
+    ├── ITool
+    └── EchoTool
+
+
+Jimi.Infrastructure
+│
+└── Ollama
+    ├── OllamaChatClient
+    └── Ollama DTOs
+
+
+JimiWinUI
+│
+└── MainForm
+    └── JimiAgent
+
+
+Jimi.Cli
+│
+└── Program
+    └── JimiAgent
+
+The exact folders may differ if the existing solution has better naming.
+
+==================================================
+25. IMPORTANT: STOP HERE
+==================================================
+
+This stage ends when:
+
+- JimiAgent exists.
+- Tool abstraction exists.
+- Tool registry exists.
+- EchoTool exists.
+- Ollama tool calling works OR a model compatibility limitation is clearly identified.
+- Agent loop works.
+- Conversation memory still works.
+- WinForms uses JimiAgent.
+- CLI uses JimiAgent.
+- No CMD/file/code execution exists.
+
+DO NOT proceed to the next stage.
+
+DO NOT implement Windows command execution.
+
+DO NOT implement filesystem tools.
+
+DO NOT make Jimi autonomous beyond the basic tool loop.
+
+==================================================
+26. FINAL REPORT
+==================================================
+
+At the end, report:
+
+1. Files created.
+2. Files changed.
+3. JimiAgent responsibilities.
+4. ITool design.
+5. ToolRegistry design.
+6. ToolCall and ToolResult design.
+7. How Ollama tool calling is represented.
+8. How the agent loop works.
+9. How EchoTool was tested.
+10. Whether gemma2:9b supports the required tool-calling behavior reliably.
+11. How WinForms uses JimiAgent.
+12. How CLI uses JimiAgent.
+13. Build/test commands.
+14. Any limitations or architectural decisions.
+
+STOP AFTER STAGE 5.

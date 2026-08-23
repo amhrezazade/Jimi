@@ -1,21 +1,20 @@
 using Jimi.Core.Chat;
-using Jimi.Infrastructure.Ollama;
 
 namespace Jimi.WinUI
 {
     public partial class MainForm : Form
     {
-        private readonly IChatClient _chatClient;
+        private readonly JimiChatService _chatService;
         private readonly CancellationTokenSource _cancellation = new();
 
         public MainForm()
-            : this(new OllamaChatClient())
+            : this(new JimiChatService(new ChatClient()))
         {
         }
 
-        public MainForm(IChatClient chatClient)
+        public MainForm(JimiChatService chatService)
         {
-            _chatClient = chatClient;
+            _chatService = chatService;
             InitializeComponent();
             ShowWelcomeMessage();
         }
@@ -43,10 +42,8 @@ namespace Jimi.WinUI
 
             try
             {
-                ChatMessage reply = await _chatClient.ChatAsync(
-                    [new ChatMessage("user", prompt)],
-                    _cancellation.Token);
-                AppendMessage("Jimi", reply.Content);
+                string reply = await _chatService.SendMessageAsync(prompt, _cancellation.Token);
+                AppendMessage("Jimi", reply);
             }
             catch (OperationCanceledException) when (_cancellation.IsCancellationRequested)
             {
@@ -81,11 +78,7 @@ namespace Jimi.WinUI
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
             _cancellation.Dispose();
-            if (_chatClient is IDisposable disposable)
-            {
-                disposable.Dispose();
-            }
-
+            _chatService.Dispose();
             base.OnFormClosed(e);
         }
 

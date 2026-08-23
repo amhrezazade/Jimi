@@ -1,0 +1,639 @@
+Jimi — Stage 4: Add Conversation Memory to Jimi.Core
+
+You are working on the existing .NET 8 solution named Jimi.
+
+IMPORTANT CONTEXT
+
+Stage 1:
+- Created the basic WinForms chat UI.
+
+Stage 2:
+- Connected Jimi to local Ollama.
+- Ollama endpoint:
+  http://localhost:11434/api/chat
+- Model:
+  gemma2:9b
+- stream:
+  false
+
+Stage 3:
+- Refactored the architecture into:
+  
+  Src/
+  ├── Jimi.Core
+  ├── Jimi.Infrastructure
+  ├── JimiWinUI
+  └── Jimi.Cli
+
+- Jimi.Core contains the core abstractions.
+- Jimi.Infrastructure contains the Ollama implementation.
+- JimiWinUI is the WinForms presentation layer.
+- Jimi.Cli is the console presentation layer.
+- Both WinUI and CLI use the same Core + Infrastructure architecture.
+
+CURRENT GOAL
+
+Add conversation memory.
+
+The important architectural goal is:
+
+The conversation/history must belong to Jimi.Core, NOT WinForms and NOT CLI.
+
+Both interfaces must use the same Core conversation behavior.
+
+
+==================================================
+1. IMPORTANT ARCHITECTURAL RULE
+==================================================
+
+Conversation state belongs to Jimi.Core.
+
+DO NOT store the conversation history inside:
+- MainForm
+- Program.cs in the CLI
+- Jimi.Infrastructure
+
+WinForms and CLI should simply send user input to the Core conversation service.
+
+Core decides:
+- what messages are in the conversation
+- when a user message is added
+- when an assistant message is added
+- what messages are sent to the LLM
+
+Infrastructure only sends the supplied messages to Ollama.
+
+==================================================
+2. REVIEW EXISTING CODE FIRST
+==================================================
+
+Before making changes:
+
+- Inspect the complete existing solution.
+- Understand the current Core abstractions.
+- Understand the current OllamaChatClient.
+- Understand MainForm.
+- Understand the CLI.
+- Do not blindly replace existing code.
+- Preserve the current architecture from Stage 3.
+
+Adapt to the actual names already present in the project.
+
+Do not create duplicate classes/interfaces if equivalent ones already exist.
+
+==================================================
+3. CHAT MESSAGE
+==================================================
+
+Ensure Jimi.Core has a simple ChatMessage model.
+
+It should represent at least:
+
+- role
+- content
+
+Roles needed at this stage:
+
+- user
+- assistant
+
+If the current implementation already has ChatMessage, improve/reuse it instead of creating a duplicate.
+
+Keep it simple.
+
+Do not add system messages yet.
+
+Do not add tool messages yet.
+
+==================================================
+4. CONVERSATION
+==================================================
+
+Create a Core class responsible for conversation state.
+
+A reasonable name is:
+
+Conversation
+
+It should:
+
+- maintain an ordered list of ChatMessage
+- allow adding user messages
+- allow adding assistant messages
+- expose the current messages safely
+- provide a way to clear/reset the conversation
+
+For example, conceptually:
+
+Conversation
+    AddUserMessage(...)
+    AddAssistantMessage(...)
+    GetMessages()
+    Clear()
+
+Use appropriate encapsulation.
+
+Do NOT expose a mutable List<ChatMessage> that callers can freely modify.
+
+The conversation should preserve message order.
+
+Example:
+
+User:
+Hello
+
+Assistant:
+Hello! How can I help?
+
+User:
+What is C#?
+
+Assistant:
+C# is...
+
+The Core conversation should contain:
+
+[user, assistant, user, assistant]
+
+==================================================
+5. CORE CHAT SERVICE
+==================================================
+
+Create a simple Core service that coordinates conversation + LLM.
+
+A reasonable name is:
+
+JimiChatService
+
+or another clear equivalent if the existing architecture suggests a better name.
+
+Its responsibility:
+
+1. Receive a user prompt.
+2. Add the user message to Conversation.
+3. Send the complete conversation to IChatClient.
+4. Receive the assistant response.
+5. Add the assistant response to Conversation.
+6. Return the assistant response to the caller.
+
+Conceptually:
+
+public async Task<string> SendMessageAsync(string prompt)
+
+should perform:
+
+User prompt
+    ↓
+Conversation.AddUserMessage()
+    ↓
+IChatClient.ChatAsync(all messages)
+    ↓
+assistant response
+    ↓
+Conversation.AddAssistantMessage()
+    ↓
+return response
+
+The service should NOT know about:
+- WinForms
+- Console
+- HttpClient
+- Ollama URL
+- Ollama JSON
+- UI controls
+- Console.WriteLine
+
+Those are outside Core.
+
+==================================================
+6. ICHATCLIENT
+==================================================
+
+Review the existing IChatClient from Stage 3.
+
+It should be capable of receiving the complete conversation rather than only one string.
+
+For example, conceptually:
+
+Task<string> ChatAsync(
+    IReadOnlyList<ChatMessage> messages,
+    CancellationToken cancellationToken = default
+);
+
+Adapt the exact API to the existing implementation rather than blindly replacing it.
+
+The important requirement is:
+
+IChatClient receives the complete conversation.
+
+Core decides WHAT messages are sent.
+
+Infrastructure decides HOW they are sent to Ollama.
+
+==================================================
+7. OLLAMA IMPLEMENTATION
+==================================================
+
+Update Jimi.Infrastructure's OllamaChatClient so it receives the complete message list.
+
+It should send something equivalent to:
+
+{
+    "model": "gemma2:9b",
+    "messages": [
+        {
+            "role": "user",
+            "content": "Hello"
+        },
+        {
+            "role": "assistant",
+            "content": "Hello! How can I help?"
+        },
+        {
+            "role": "user",
+            "content": "What is C#?"
+        }
+    ],
+    "stream": false
+}
+
+Do NOT implement streaming.
+
+Do NOT implement system prompts.
+
+Do NOT add tools.
+
+Do NOT add function calling.
+
+Do NOT change the Ollama model.
+
+Continue using:
+
+http://localhost:11434/api/chat
+
+and:
+
+gemma2:9b
+
+Ollama-specific request/response models remain in Infrastructure.
+
+Core must not know about Ollama JSON.
+
+==================================================
+8. WINFORMS
+==================================================
+
+Refactor MainForm so it uses the Core conversation service.
+
+MainForm should NOT maintain the authoritative conversation history.
+
+Do NOT create a separate conversation list in MainForm.
+
+The flow should be:
+
+User types message
+    ↓
+MainForm
+    ↓
+JimiChatService.SendMessageAsync()
+    ↓
+Conversation
+    ↓
+IChatClient
+    ↓
+OllamaChatClient
+    ↓
+Ollama
+    ↓
+response
+    ↓
+Conversation
+    ↓
+MainForm displays response
+
+The existing UI should remain visually unchanged.
+
+Preserve:
+- MainForm
+- conversationTextBox
+- promptTextBox
+- sendButton
+- existing layout
+- existing welcome text
+
+The UI can display the conversation, but it should not be responsible for maintaining the LLM conversation state.
+
+==================================================
+9. CLI
+==================================================
+
+Refactor the CLI to use the same JimiChatService.
+
+The CLI must NOT maintain its own message history.
+
+The flow should be:
+
+Console input
+    ↓
+JimiChatService
+    ↓
+Conversation
+    ↓
+IChatClient
+    ↓
+Ollama
+
+This means the Core conversation behavior is shared between WinForms and CLI.
+
+The CLI should continue supporting:
+
+/exit
+
+Empty input can be ignored.
+
+==================================================
+10. CLEAR CONVERSATION
+==================================================
+
+Add support for clearing/resetting the conversation in Core.
+
+The Core service should expose a simple method such as:
+
+ClearConversation()
+
+or:
+
+ResetConversation()
+
+Do NOT necessarily add a UI button yet.
+
+The capability should exist in Core because we will need it later.
+
+For the CLI, you MAY optionally add:
+
+/clear
+
+which clears the current conversation.
+
+If implementing /clear makes the code unnecessarily complicated, skip the CLI command for this stage.
+
+==================================================
+11. CONCURRENCY
+==================================================
+
+Prevent multiple messages from being sent simultaneously through the same conversation.
+
+The existing WinForms behavior already disables Send while waiting.
+
+Preserve that.
+
+For Core, do not over-engineer concurrency.
+
+A simple approach is acceptable.
+
+Do not introduce a complex actor/message queue system.
+
+The important requirement is that two simultaneous requests must not corrupt the conversation order.
+
+==================================================
+12. ERROR HANDLING
+==================================================
+
+Be careful about conversation state if Ollama fails.
+
+Recommended behavior:
+
+1. Add the user message to the conversation.
+2. Try to call the LLM.
+3. If the LLM succeeds:
+   - add assistant response.
+4. If the LLM fails:
+   - do NOT add a fake assistant response to the conversation.
+   - propagate/return an appropriate error to the UI.
+   - the UI should display a useful error.
+
+Do not put UI-specific error text into Core.
+
+For example, Core should not return:
+
+"Jimi: Unable to connect to Ollama."
+
+That is presentation-layer text.
+
+==================================================
+13. DO NOT ADD SYSTEM PROMPTS YET
+==================================================
+
+Do NOT introduce a system prompt.
+
+We will add Jimi's system instructions in a later stage when we begin designing Jimi as an agent.
+
+For now:
+
+user
+assistant
+user
+assistant
+
+only.
+
+==================================================
+14. DO NOT ADD AGENT FUNCTIONALITY
+==================================================
+
+This stage is ONLY conversation memory.
+
+DO NOT implement:
+
+- agent loop
+- tools
+- CMD
+- PowerShell
+- file operations
+- code execution
+- function calling
+- tool calling
+- autonomous behavior
+- planning
+- RAG
+- embeddings
+- database
+- MCP
+- plugins
+- streaming
+- system prompt
+- long-term memory
+- persistent memory
+
+We will implement these later.
+
+==================================================
+15. TESTING
+==================================================
+
+After implementation, build the complete solution.
+
+Test WinForms.
+
+Send:
+
+My name is John.
+
+Then send:
+
+What is my name?
+
+The second response should understand that the previous message said John.
+
+For example, it should answer something equivalent to:
+
+Your name is John.
+
+Then test a longer conversation:
+
+User:
+I am learning C#.
+
+User:
+What am I learning?
+
+Jimi should understand:
+
+You are learning C#.
+
+Then test the CLI with the same type of conversation.
+
+==================================================
+16. IMPORTANT TEST
+==================================================
+
+Verify that Ollama receives multiple messages, not just the latest prompt.
+
+For:
+
+User:
+My name is John.
+
+Assistant:
+Nice to meet you, John.
+
+User:
+What is my name?
+
+The Ollama request for the final question should contain the previous conversation.
+
+Verify this through debugging/logging if necessary.
+
+Do not add permanent verbose logging just for the test.
+
+==================================================
+17. BUILD VALIDATION
+==================================================
+
+Verify:
+
+dotnet build
+
+and verify both applications can run.
+
+WinForms:
+
+dotnet run --project Src/JimiWinUI/JimiWinUI.csproj
+
+CLI:
+
+dotnet run --project Src/Jimi.Cli/Jimi.Cli.csproj
+
+Both must use the same Core conversation architecture.
+
+==================================================
+18. EXPECTED ARCHITECTURE AFTER STAGE 4
+==================================================
+
+Aim for something conceptually similar to:
+
+Jimi.Core
+│
+├── Chat
+│   ├── ChatMessage
+│   ├── IChatClient
+│   ├── Conversation
+│   └── JimiChatService
+│
+└── other Core functionality
+
+
+Jimi.Infrastructure
+│
+└── Ollama
+    ├── OllamaChatClient
+    └── Ollama-specific DTOs
+
+
+JimiWinUI
+│
+└── MainForm
+    └── uses JimiChatService
+
+
+Jimi.Cli
+│
+└── Program
+    └── uses JimiChatService
+
+==================================================
+19. CODE QUALITY
+==================================================
+
+Keep the implementation beginner-friendly.
+
+Prefer:
+- simple classes
+- clear responsibilities
+- async/await
+- IReadOnlyList where appropriate
+- straightforward C#
+
+Avoid:
+- unnecessary frameworks
+- unnecessary NuGet packages
+- complex DI
+- service locator
+- excessive factories
+- generic repositories
+- unnecessary abstractions
+- over-engineering
+
+Do not change the architecture just for theoretical purity.
+
+==================================================
+20. FINAL REPORT
+==================================================
+
+After completing the work, report:
+
+1. Files created.
+2. Files changed.
+3. What Conversation does.
+4. What JimiChatService does.
+5. How IChatClient changed.
+6. How Ollama now receives conversation history.
+7. How WinForms uses the Core service.
+8. How CLI uses the Core service.
+9. How the conversation was tested.
+10. Build/run commands.
+11. Any architectural decisions or assumptions.
+
+IMPORTANT:
+
+Do NOT continue to Stage 5.
+
+Do NOT add tools.
+
+Do NOT add CMD execution.
+
+Do NOT add file operations.
+
+Do NOT add an agent loop.
+
+Stop after conversation memory is working correctly.
