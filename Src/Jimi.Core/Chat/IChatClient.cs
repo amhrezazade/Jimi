@@ -1,7 +1,12 @@
+using Jimi.Core.Tools;
+
 namespace Jimi.Core.Chat
 {
     public interface IChatClient
     {
-        Task<ChatMessage> ChatAsync(IReadOnlyList<ChatMessage> messages, CancellationToken cancellationToken = default);
+        Task<ChatResponse> ChatAsync(
+            IReadOnlyList<ChatMessage> messages,
+            IReadOnlyList<ITool>? tools = null,
+            CancellationToken cancellationToken = default);
     }
 }

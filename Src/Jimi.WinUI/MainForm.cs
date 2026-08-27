@@ -1,20 +1,21 @@
-using Jimi.Core.Chat;
+using Jimi.Core;
+using Jimi.Core.Agent;
 
 namespace Jimi.WinUI
 {
     public partial class MainForm : Form
     {
-        private readonly JimiChatService _chatService;
+        private readonly JimiAgent _agent;
         private readonly CancellationTokenSource _cancellation = new();
 
         public MainForm()
-            : this(new JimiChatService(new ChatClient()))
+            : this(JimiComposition.CreateAgent())
         {
         }
 
-        public MainForm(JimiChatService chatService)
+        public MainForm(JimiAgent agent)
         {
-            _chatService = chatService;
+            _agent = agent;
             InitializeComponent();
             ShowWelcomeMessage();
         }
@@ -23,9 +24,9 @@ namespace Jimi.WinUI
         {
             conversationTextBox.Text =
                 "Jimi:" + Environment.NewLine +
-                "Hello. This is the Stage 1 chat window. Type a message below and click Send." +
+                "Hello. Type a message below and click Send." +
                 Environment.NewLine +
-                "I am not connected to Ollama yet.";
+                "I use Ollama for chat and can call registered tools when the model supports them.";
         }
 
         private async void sendButton_Click(object sender, EventArgs e)
@@ -42,7 +43,7 @@ namespace Jimi.WinUI
 
             try
             {
-                string reply = await _chatService.SendMessageAsync(prompt, _cancellation.Token);
+                string reply = await _agent.RunAsync(prompt, _cancellation.Token);
                 AppendMessage("Jimi", reply);
             }
             catch (OperationCanceledException) when (_cancellation.IsCancellationRequested)
@@ -78,7 +79,7 @@ namespace Jimi.WinUI
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
             _cancellation.Dispose();
-            _chatService.Dispose();
+            _agent.Dispose();
             base.OnFormClosed(e);
         }
 

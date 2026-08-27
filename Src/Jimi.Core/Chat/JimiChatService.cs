@@ -1,5 +1,9 @@
 namespace Jimi.Core.Chat
 {
+    /// <summary>
+    /// Simple chat helper kept for Stage 4 compatibility.
+    /// Prefer <see cref="Agent.JimiAgent"/> for application entry points.
+    /// </summary>
     public sealed class JimiChatService : IDisposable
     {
         private readonly IChatClient _chatClient;
@@ -11,7 +15,9 @@ namespace Jimi.Core.Chat
             _chatClient = chatClient;
         }
 
-        public async Task<string> SendMessageAsync(string prompt, CancellationToken cancellationToken = default)
+        public async Task<string> SendMessageAsync(
+            string prompt,
+            CancellationToken cancellationToken = default)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(prompt);
 
@@ -20,12 +26,17 @@ namespace Jimi.Core.Chat
             {
                 _conversation.AddUserMessage(prompt);
 
-                ChatMessage reply = await _chatClient.ChatAsync(
+                ChatResponse reply = await _chatClient.ChatAsync(
                     _conversation.GetMessages(),
+                    tools: null,
                     cancellationToken);
 
-                _conversation.AddAssistantMessage(reply.Content);
-                return reply.Content;
+                string content = string.IsNullOrWhiteSpace(reply.Content)
+                    ? "I did not receive a response."
+                    : reply.Content!;
+
+                _conversation.AddAssistantMessage(content);
+                return content;
             }
             finally
             {

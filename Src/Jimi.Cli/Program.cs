@@ -1,4 +1,5 @@
-﻿using Jimi.Core.Chat;
+﻿using Jimi.Core;
+using Jimi.Core.Agent;
 
 Console.WriteLine("Jimi CLI");
 Console.WriteLine("Type a message and press Enter.");
@@ -6,7 +7,7 @@ Console.WriteLine("Type /clear to reset the conversation.");
 Console.WriteLine("Type /exit to quit.");
 Console.WriteLine();
 
-using JimiChatService chatService = new(new ChatClient());
+using JimiAgent agent = JimiComposition.CreateAgent();
 
 while (true)
 {
@@ -30,7 +31,7 @@ while (true)
 
     if (string.Equals(prompt, "/clear", StringComparison.OrdinalIgnoreCase))
     {
-        chatService.ClearConversation();
+        agent.ClearConversation();
         Console.WriteLine("Conversation cleared.");
         Console.WriteLine();
         continue;
@@ -38,7 +39,7 @@ while (true)
 
     try
     {
-        string reply = await chatService.SendMessageAsync(prompt);
+        string reply = await agent.RunAsync(prompt);
         Console.WriteLine("Jimi: " + reply);
         Console.WriteLine();
     }
