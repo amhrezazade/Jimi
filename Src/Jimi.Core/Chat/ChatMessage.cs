@@ -8,7 +8,8 @@ namespace Jimi.Core.Chat
             string role,
             string content,
             IReadOnlyList<ToolCall>? toolCalls = null,
-            string? toolName = null)
+            string? toolName = null,
+            string? toolCallId = null)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(role);
 
@@ -16,6 +17,7 @@ namespace Jimi.Core.Chat
             Content = content ?? string.Empty;
             ToolCalls = toolCalls ?? Array.Empty<ToolCall>();
             ToolName = toolName;
+            ToolCallId = toolCallId;
         }
 
         public string Role { get; }
@@ -25,6 +27,8 @@ namespace Jimi.Core.Chat
         public IReadOnlyList<ToolCall> ToolCalls { get; }
 
         public string? ToolName { get; }
+
+        public string? ToolCallId { get; }
 
         public bool HasToolCalls => ToolCalls.Count > 0;
     }

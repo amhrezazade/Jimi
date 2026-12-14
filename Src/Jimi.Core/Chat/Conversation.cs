@@ -34,10 +34,14 @@ namespace Jimi.Core.Chat
             AddMessage(new ChatMessage("assistant", content ?? string.Empty, toolCalls));
         }
 
-        public void AddToolResultMessage(string toolName, string content)
+        public void AddToolResultMessage(string toolName, string content, string? toolCallId = null)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(toolName);
-            AddMessage(new ChatMessage("tool", content ?? string.Empty, toolName: toolName));
+            AddMessage(new ChatMessage(
+                "tool",
+                content ?? string.Empty,
+                toolName: toolName,
+                toolCallId: toolCallId));
         }
 
         public IReadOnlyList<ChatMessage> GetMessages()

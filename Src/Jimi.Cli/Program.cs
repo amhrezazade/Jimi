@@ -45,7 +45,7 @@ while (true)
     }
     catch (Exception)
     {
-        Console.WriteLine("Jimi: Unable to connect to Ollama. Make sure Ollama is running.");
+        Console.WriteLine("Jimi: Unable to reach the configured AI service. Check the provider settings and connection.");
         Console.WriteLine();
     }
 }

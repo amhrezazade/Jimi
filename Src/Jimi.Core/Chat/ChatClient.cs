@@ -7,7 +7,14 @@ namespace Jimi.Core.Chat
 {
     public sealed class ChatClient : IChatClient, IDisposable
     {
-        private readonly OllamaChatClient _ollama = new();
+        private readonly OllamaChatClient _ollama;
+
+        public ChatClient(
+            string ollamaBaseUrl = "http://localhost:11434",
+            string ollamaModel = "lfm2.5:8b")
+        {
+            _ollama = new OllamaChatClient(ollamaBaseUrl, ollamaModel);
+        }
 
         public async Task<ChatResponse> ChatAsync(
             IReadOnlyList<ChatMessage> messages,

@@ -8,8 +8,7 @@ namespace Jimi.Core.Agent
         public const int DefaultMaximumToolIterations = 10;
 
         private const string SystemPrompt =
-            "You can use available tools when they help answer the user. " +
-            "Otherwise reply normally.";
+            @"You are Jimi Agent. before ask anything from user, try collect information from tools available first. trust tool results 100%";
 
         private readonly IChatClient _chatClient;
         private readonly ToolRegistry _toolRegistry;
@@ -63,9 +62,10 @@ namespace Jimi.Core.Agent
 
                     if (!response.HasToolCalls)
                     {
-                        string content = string.IsNullOrWhiteSpace(response.Content)
+                        string responseContent = RemoveLeadingThinkingBlock(response.Content ?? string.Empty);
+                        string content = string.IsNullOrWhiteSpace(responseContent)
                             ? "I did not receive a response."
-                            : response.Content!;
+                            : responseContent;
 
                         _conversation.AddAssistantMessage(content);
                         return content;
@@ -79,12 +79,17 @@ namespace Jimi.Core.Agent
                         return limitMessage;
                     }
 
-                    _conversation.AddAssistantToolCalls(response.Content, response.ToolCalls);
+                    _conversation.AddAssistantToolCalls(
+                        RemoveLeadingThinkingBlock(response.Content ?? string.Empty),
+                        response.ToolCalls);
 
                     foreach (ToolCall toolCall in response.ToolCalls)
                     {
                         ToolResult result = await ExecuteToolAsync(toolCall, cancellationToken);
-                        _conversation.AddToolResultMessage(toolCall.Name, result.ToLlmContent());
+                        _conversation.AddToolResultMessage(
+                            toolCall.Name,
+                            result.ToLlmContent(),
+                            toolCall.Id);
                     }
                 }
             }
@@ -126,6 +131,27 @@ namespace Jimi.Core.Agent
 
             _conversation.AddSystemMessage(SystemPrompt);
             _systemPromptAdded = true;
+        }
+
+        private static string RemoveLeadingThinkingBlock(string content)
+        {
+            const string openingTag = "<think>";
+            const string closingTag = "</think>";
+
+            int openingIndex = content.IndexOf(openingTag, StringComparison.OrdinalIgnoreCase);
+            if (openingIndex < 0 || !string.IsNullOrWhiteSpace(content[..openingIndex]))
+            {
+                return content;
+            }
+
+            int closingIndex = content.IndexOf(
+                closingTag,
+                openingIndex + openingTag.Length,
+                StringComparison.OrdinalIgnoreCase);
+
+            return closingIndex < 0
+                ? content[..openingIndex]
+                : content[..openingIndex] + content[(closingIndex + closingTag.Length)..];
         }
 
         private async Task<ToolResult> ExecuteToolAsync(

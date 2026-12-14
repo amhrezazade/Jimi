@@ -6,19 +6,31 @@ namespace Jimi.Infrastructure.Ollama
 {
     public sealed class OllamaChatClient : IDisposable
     {
-        private const string ChatUrl = "http://localhost:11434/api/chat";
-        private const string ModelName = "gemma2:9b";
-
         private static readonly JsonSerializerOptions SerializerOptions = new()
         {
             DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
         };
 
         private readonly HttpClient _httpClient;
+        private readonly string _chatUrl;
+        private readonly string _modelName;
         private bool _modelSupportsTools = true;
 
-        public OllamaChatClient()
+        public OllamaChatClient(
+            string baseUrl = "http://localhost:11434",
+            string modelName = "lfm2.5:8b")
         {
+            ArgumentException.ThrowIfNullOrWhiteSpace(baseUrl);
+            ArgumentException.ThrowIfNullOrWhiteSpace(modelName);
+
+            if (!Uri.TryCreate(baseUrl.TrimEnd('/') + "/", UriKind.Absolute, out Uri? baseUri) ||
+                (baseUri.Scheme != Uri.UriSchemeHttp && baseUri.Scheme != Uri.UriSchemeHttps))
+            {
+                throw new ArgumentException("The Ollama base URL must be an absolute HTTP or HTTPS URL.", nameof(baseUrl));
+            }
+
+            _chatUrl = new Uri(baseUri, "api/chat").ToString();
+            _modelName = modelName;
             _httpClient = new HttpClient
             {
                 Timeout = TimeSpan.FromMinutes(5)
@@ -44,7 +56,7 @@ namespace Jimi.Infrastructure.Ollama
             if (result.ToolsUnsupported)
             {
                 throw new InvalidOperationException(
-                    $"Model '{ModelName}' does not support tools.");
+                    $"Model '{_modelName}' does not support tools.");
             }
 
             if (string.IsNullOrWhiteSpace(result.Content) && result.ToolCalls.Count == 0)
@@ -67,14 +79,14 @@ namespace Jimi.Infrastructure.Ollama
         {
             var request = new OllamaChatRequest
             {
-                Model = ModelName,
+                Model = _modelName,
                 Stream = false,
                 Messages = messages.Select(ToRequestMessage).ToList(),
                 Tools = tools?.Select(ToRequestTool).ToList()
             };
 
             using HttpResponseMessage response = await _httpClient.PostAsJsonAsync(
-                ChatUrl,
+                _chatUrl,
                 request,
                 SerializerOptions,
                 cancellationToken);

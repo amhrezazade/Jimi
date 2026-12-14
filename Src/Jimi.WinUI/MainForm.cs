@@ -26,7 +26,7 @@ namespace Jimi.WinUI
                 "Jimi:" + Environment.NewLine +
                 "Hello. Type a message below and click Send." +
                 Environment.NewLine +
-                "I use Ollama for chat and can call registered tools when the model supports them.";
+                "I use the configured AI provider for chat and can call registered tools when supported.";
         }
 
         private async void sendButton_Click(object sender, EventArgs e)
@@ -52,7 +52,7 @@ namespace Jimi.WinUI
             }
             catch (Exception)
             {
-                AppendMessage("Jimi", "Unable to connect to Ollama. Make sure Ollama is running.");
+                AppendMessage("Jimi", "Unable to reach the configured AI service. Check the provider settings and connection.");
             }
             finally
             {
