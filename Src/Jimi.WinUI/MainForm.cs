@@ -1,21 +1,21 @@
-using Jimi.Core.Chat;
-using Jimi.Infrastructure.Ollama;
+using Jimi.Core;
+using Jimi.Core.Agent;
 
 namespace Jimi.WinUI
 {
     public partial class MainForm : Form
     {
-        private readonly IChatClient _chatClient;
+        private readonly JimiAgent _agent;
         private readonly CancellationTokenSource _cancellation = new();
 
         public MainForm()
-            : this(new OllamaChatClient())
+            : this(JimiComposition.CreateAgent())
         {
         }
 
-        public MainForm(IChatClient chatClient)
+        public MainForm(JimiAgent agent)
         {
-            _chatClient = chatClient;
+            _agent = agent;
             InitializeComponent();
             ShowWelcomeMessage();
         }
@@ -24,9 +24,9 @@ namespace Jimi.WinUI
         {
             conversationTextBox.Text =
                 "Jimi:" + Environment.NewLine +
-                "Hello. This is the Stage 1 chat window. Type a message below and click Send." +
+                "Hello. Type a message below and click Send." +
                 Environment.NewLine +
-                "I am not connected to Ollama yet.";
+                "I use the configured AI provider for chat and can call registered tools when supported.";
         }
 
         private async void sendButton_Click(object sender, EventArgs e)
@@ -43,10 +43,8 @@ namespace Jimi.WinUI
 
             try
             {
-                ChatMessage reply = await _chatClient.ChatAsync(
-                    [new ChatMessage("user", prompt)],
-                    _cancellation.Token);
-                AppendMessage("Jimi", reply.Content);
+                string reply = await _agent.RunAsync(prompt, _cancellation.Token);
+                AppendMessage("Jimi", reply);
             }
             catch (OperationCanceledException) when (_cancellation.IsCancellationRequested)
             {
@@ -54,7 +52,7 @@ namespace Jimi.WinUI
             }
             catch (Exception)
             {
-                AppendMessage("Jimi", "Unable to connect to Ollama. Make sure Ollama is running.");
+                AppendMessage("Jimi", "Unable to reach the configured AI service. Check the provider settings and connection.");
             }
             finally
             {
@@ -81,11 +79,7 @@ namespace Jimi.WinUI
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
             _cancellation.Dispose();
-            if (_chatClient is IDisposable disposable)
-            {
-                disposable.Dispose();
-            }
-
+            _agent.Dispose();
             base.OnFormClosed(e);
         }
 

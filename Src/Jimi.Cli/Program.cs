@@ -1,12 +1,13 @@
-﻿using Jimi.Core.Chat;
-using Jimi.Infrastructure.Ollama;
+﻿using Jimi.Core;
+using Jimi.Core.Agent;
 
 Console.WriteLine("Jimi CLI");
 Console.WriteLine("Type a message and press Enter.");
+Console.WriteLine("Type /clear to reset the conversation.");
 Console.WriteLine("Type /exit to quit.");
 Console.WriteLine();
 
-using OllamaChatClient chatClient = new();
+using JimiAgent agent = JimiComposition.CreateAgent();
 
 while (true)
 {
@@ -28,16 +29,23 @@ while (true)
         break;
     }
 
+    if (string.Equals(prompt, "/clear", StringComparison.OrdinalIgnoreCase))
+    {
+        agent.ClearConversation();
+        Console.WriteLine("Conversation cleared.");
+        Console.WriteLine();
+        continue;
+    }
+
     try
     {
-        ChatMessage reply = await chatClient.ChatAsync(
-            [new ChatMessage("user", prompt)]);
-        Console.WriteLine("Jimi: " + reply.Content);
+        string reply = await agent.RunAsync(prompt);
+        Console.WriteLine("Jimi: " + reply);
         Console.WriteLine();
     }
     catch (Exception)
     {
-        Console.WriteLine("Jimi: Unable to connect to Ollama. Make sure Ollama is running.");
+        Console.WriteLine("Jimi: Unable to reach the configured AI service. Check the provider settings and connection.");
         Console.WriteLine();
     }
 }

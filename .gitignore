@@ -361,3 +361,8 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+
+# Local configuration may contain API keys. Commit only the example template.
+.env
+.env.*
+!.env.example
